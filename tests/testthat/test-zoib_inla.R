@@ -1,0 +1,63 @@
+# Tests of zoib_inla(). They need INLA, so the whole file is skipped when
+# INLA is not installed, and on CRAN because each fit takes a few seconds.
+skip_if_not_installed("INLA")
+skip_on_cran()
+suppressPackageStartupMessages(library(INLA))
+
+sim <- simulate_zoib()
+fit <- zoib_inla(y ~ x1 + x2, data = sim$data, precision = ~ x1,
+                 zero = ~ x2, one = ~ x1 + x3)
+
+test_that("zoib_inla() returns an inla object with the zoib information", {
+  expect_s3_class(fit, "inla")
+  expect_equal(class(fit)[1], "zoib_inla")
+  expect_equal(fit$zoib$n_theta, 7)
+  expect_equal(fit$zoib$theta_names,
+               c("precision_(Intercept)", "precision_x1",
+                 "zero_(Intercept)", "zero_x2",
+                 "one_(Intercept)", "one_x1", "one_x3"))
+  expect_equal(sum(fit$zoib$counts), nrow(sim$data))
+})
+
+test_that("zoib_inla() recovers the simulated parameters", {
+  s <- summary(fit)
+  est <- rbind(s$mean, s$precision, s$zero, s$one)
+  truth <- unlist(sim$truth, use.names = FALSE)
+  # Distance from the truth in posterior standard deviations
+  z <- abs(est$mean - truth) / est$sd
+  expect_true(all(z < 4))
+})
+
+test_that("summary() groups and names the coefficients", {
+  s <- summary(fit)
+  expect_s3_class(s, "summary.zoib_inla")
+  expect_equal(rownames(s$zero), c("zero_(Intercept)", "zero_x2"))
+  expect_equal(nrow(s$other), 0)
+  expect_output(print(s), "Zeros, logit P\\(y = 0\\)")
+})
+
+test_that("INLA functions work on the result", {
+  hpd <- inla.hpdmarginal(0.95, fit$marginals.fixed$x1)
+  expect_true(hpd[1] < hpd[2])
+})
+
+test_that("zoib_inla() checks its arguments", {
+  expect_error(zoib_inla(y ~ x1, data = df), "data frame")
+  expect_error(zoib_inla(y ~ x1, data = sim$data, family = "beta"),
+               "set by zoib_inla")
+  expect_error(zoib_inla(y ~ x1, data = sim$data,
+                         zero = ~ f(x2, model = "iid")),
+               "fixed effects only")
+  expect_error(zoib_inla(y ~ x1, data = sim$data, init = 1:2),
+               "'init' must be")
+})
+
+test_that("f() terms work in the mean, with their hyperparameters last", {
+  d <- sim$data
+  d$group <- rep(1:20, length.out = nrow(d))
+  fit_re <- zoib_inla(y ~ x1 + x2 + f(group, model = "iid"), data = d,
+                      precision = ~ x1, zero = ~ x2, one = ~ x1 + x3)
+  s <- summary(fit_re)
+  expect_equal(nrow(s$other), 1)
+  expect_match(rownames(s$other), "group")
+})
