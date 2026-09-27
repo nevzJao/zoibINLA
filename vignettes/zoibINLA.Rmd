@@ -1,0 +1,237 @@
+---
+title: "Getting started with zoibINLA"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with zoibINLA}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+# The code runs only when INLA is installed; otherwise it is shown only
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  eval = requireNamespace("INLA", quietly = TRUE)
+)
+```
+
+zoibINLA fits zero-and-one inflated beta (ZOIB) regression models with
+INLA. This vignette walks through a complete example: simulating data,
+fitting the model, interpreting the results and adding random effects.
+
+```{r setup}
+library(INLA)
+library(zoibINLA)
+```
+
+## The model
+
+Responses in $[0, 1]$, such as proportions, often have exact zeros and ones.
+The ZOIB model splits each observation into three possible outcomes:
+
+$$
+P(y = 0) = p_0, \qquad
+P(y = 1) = q_1 (1 - p_0), \qquad
+y \mid 0 < y < 1 \sim \mathrm{Beta}(\mu\phi, (1 - \mu)\phi).
+$$
+
+Here $q_1 = P(y = 1 \mid y > 0)$ is the probability of a one among the
+values that are not zero. Each part has its own regression:
+
+$$
+\mathrm{logit}(\mu) = \eta, \qquad
+\log(\phi) = V\lambda, \qquad
+\mathrm{logit}(p_0) = Z_0\gamma_0, \qquad
+\mathrm{logit}(q_1) = Z_1\gamma_1.
+$$
+
+The mean $\mu$ is modelled through the INLA linear predictor $\eta$, so it
+accepts fixed effects, random effects and any other `f()` term. The
+coefficients $\lambda$, $\gamma_0$ and $\gamma_1$ are INLA hyperparameters,
+so their formulas accept fixed effects only.
+
+## Simulating data
+
+`rzoib()` draws from the ZOIB distribution with this parametrisation. Its
+parameters can be vectors, so they can depend on covariates:
+
+```{r simulate}
+set.seed(1)
+n <- 1000
+d <- data.frame(x1 = rbinom(n, 1, 0.5), x2 = runif(n, -1, 1))
+d$y <- rzoib(n,
+             mu  = plogis(0.3 + 1.6 * d$x1 + 0.5 * d$x2),
+             phi = exp(3 + 0.5 * d$x1),
+             p0  = plogis(-2 + 0.5 * d$x2),
+             q1  = plogis(-1.5))
+
+c(zeros = sum(d$y == 0), ones = sum(d$y == 1),
+  interior = sum(d$y > 0 & d$y < 1))
+```
+
+## Fitting the model
+
+`zoib_inla()` takes one formula for each part. `formula` is the mean, and
+`precision`, `zero` and `one` are one-sided formulas for the other three.
+`num.threads = "1:1"` keeps INLA to a single core; you can leave it out.
+
+```{r fit}
+fit <- zoib_inla(y ~ x1 + x2, data = d,
+                 precision = ~ x1,
+                 zero = ~ x2,
+                 one = ~ 1,
+                 num.threads = "1:1")
+fit
+```
+
+`summary()` groups the posterior summaries by model part and names each
+coefficient after its covariate:
+
+```{r summary}
+summary(fit)
+```
+
+The values used in the simulation were $(0.3, 1.6, 0.5)$ for the mean,
+$(3, 0.5)$ for the precision, $(-2, 0.5)$ for the zeros and $-1.5$ for the
+ones.
+
+## Working with the posterior
+
+The result is a regular `inla` object, with class `c("zoib_inla", "inla")`,
+so all INLA functions work on it. For the fixed effects of the mean, the
+marginals are named after the covariates:
+
+```{r hpd-fixed}
+inla.hpdmarginal(0.95, fit$marginals.fixed$x1)
+```
+
+The ZOIB coefficients are the first hyperparameters, in the order of
+`fit$zoib$theta_names`:
+
+```{r theta-names}
+fit$zoib$theta_names
+```
+
+Each one is the coefficient itself, on the scale of its linear predictor:
+$\log(\phi)$ for the precision and logit for the zeros and ones. To get
+quantities on the natural scale, transform the marginal. For example, the
+probability of a zero when `x2 = 0` is $\mathrm{logit}^{-1}$ of the
+intercept of the zero part:
+
+```{r transform}
+k <- which(fit$zoib$theta_names == "zero_(Intercept)")
+p0_marginal <- inla.tmarginal(plogis, fit$marginals.hyperpar[[k]])
+inla.zmarginal(p0_marginal, silent = TRUE)[c("mean", "quant0.025", "quant0.975")]
+```
+
+## Random effects
+
+Because the mean uses the INLA linear predictor, random effects work as in
+any INLA model. Here the observations come from 20 groups, each with its
+own shift in the mean:
+
+```{r random-simulate}
+set.seed(2)
+d$group <- rep(1:20, length.out = n)
+u <- rnorm(20, sd = 0.5)
+d$y <- rzoib(n,
+             mu  = plogis(0.3 + 1.6 * d$x1 + 0.5 * d$x2 + u[d$group]),
+             phi = exp(3 + 0.5 * d$x1),
+             p0  = plogis(-2 + 0.5 * d$x2),
+             q1  = plogis(-1.5))
+```
+
+```{r random-fit}
+fit_re <- zoib_inla(y ~ x1 + x2 + f(group, model = "iid"), data = d,
+                    precision = ~ x1, zero = ~ x2, one = ~ 1,
+                    num.threads = "1:1")
+summary(fit_re)
+```
+
+The precision of the random effect appears under "Other hyperparameters".
+The standard deviation used in the simulation was 0.5, so its precision
+was $1 / 0.5^2 = 4$.
+
+## Priors
+
+All coefficients have independent normal priors with mean zero. Their
+standard deviations are set with `sigma`, and elements you leave out keep
+their default of 10. For example, for tighter priors on the zero and one
+parts:
+
+```{r priors, eval = FALSE}
+zoib_inla(y ~ x1 + x2, data = d, precision = ~ x1, zero = ~ x2, one = ~ 1,
+          sigma = c(inflation = 2))
+```
+
+## Comparing with MCMC
+
+The same model can be written in Stan, which makes it easy to check the
+INLA approximation against MCMC on your own data:
+
+```stan
+data {
+  int<lower=0> N;
+  int M1;  int M2;  int M30;  int M31;
+  vector<lower=0, upper=1>[N] y;
+  matrix[N, M1] X;  matrix[N, M2] V;
+  matrix[N, M30] Z0;  matrix[N, M31] Z1;
+  real<lower=0> sigma1;  real<lower=0> sigma2;  real<lower=0> sigma3;
+}
+parameters {
+  vector[M1] kap;  vector[M2] lam;
+  vector[M30] gamma0;  vector[M31] gamma1;
+}
+model {
+  vector[N] mu = inv_logit(X * kap);
+  vector[N] phi = exp(V * lam);
+  vector[N] eta0 = Z0 * gamma0;
+  vector[N] eta1 = Z1 * gamma1;
+
+  kap ~ normal(0, sigma1);
+  lam ~ normal(0, sigma2);
+  gamma0 ~ normal(0, sigma3);
+  gamma1 ~ normal(0, sigma3);
+
+  for (n in 1:N) {
+    real p0 = inv_logit(eta0[n]);
+    real p1 = inv_logit(eta1[n]) * (1 - p0);
+    if (y[n] == 0) {
+      target += log(p0);
+    } else if (y[n] == 1) {
+      target += log(p1);
+    } else {
+      target += log1m(p0 + p1) + beta_proportion_lpdf(y[n] | mu[n], phi[n]);
+    }
+  }
+}
+```
+
+With the model saved as `zoib.stan`, it can be fitted with 'cmdstanr' and
+its posterior summaries compared with `summary(fit)`:
+
+```{r stan, eval = FALSE}
+library(cmdstanr)
+mod <- cmdstan_model("zoib.stan")
+stan_data <- list(
+  N = nrow(d), y = d$y,
+  X  = model.matrix(~ x1 + x2, d), M1 = 3,
+  V  = model.matrix(~ x1, d),      M2 = 2,
+  Z0 = model.matrix(~ x2, d),      M30 = 2,
+  Z1 = model.matrix(~ 1, d),       M31 = 1,
+  sigma1 = 10, sigma2 = 10, sigma3 = 10
+)
+draws <- mod$sample(data = stan_data, seed = 1, parallel_chains = 4)
+draws$summary(c("kap", "lam", "gamma0", "gamma1"))
+```
+
+## Limitations
+
+- Only the mean accepts `f()` terms. The precision, zero and one formulas
+  accept fixed effects only.
+- Keep the number of precision, zero and one coefficients small. INLA
+  integrates over hyperparameters numerically, and speed and accuracy
+  degrade beyond roughly 10 to 15 of them.
+- Missing values in the response are not supported yet, so predictions for
+  new observations are not available.
