@@ -16,5 +16,6 @@ An object of class `summary.zoib_inla`.
 }
 \description{
 Posterior summaries of a [zoib_inla()] fit, grouped by model part, with
-the hyperparameters named after their covariates.
+the hyperparameters named after their covariates. For INLA's standard
+summary, use `NextMethod()` or `INLA:::summary.inla(object)`.
 }

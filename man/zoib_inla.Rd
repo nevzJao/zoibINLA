@@ -48,8 +48,16 @@ fixed effects set through `sigma`, as in `INLA::control.fixed`.}
 function and cannot be given.}
 }
 \value{
-An object of class `zoib_inla`, a list with the INLA fit in
-  `fit` and the information needed by its methods.
+The fitted `inla` object, with class `c("zoib_inla", "inla")`.
+  All 'INLA' functions work on it as on any other `inla` object. The
+  element `zoib` holds the extra information used by the `zoib_inla`
+  methods: the call, the hyperparameter names and the counts of zeros,
+  ones and values in (0, 1).
+
+  In `summary.hyperpar` and `marginals.hyperpar`, the ZOIB coefficients
+  are the first hyperparameters, in the order given by `zoib$theta_names`.
+  Each is the coefficient itself, on the scale of its linear predictor:
+  log(phi) for `precision`, logit for `zero` and `one`.
 }
 \description{
 Fits a zero-and-one inflated beta (ZOIB) regression with 'INLA', using a

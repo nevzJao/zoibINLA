@@ -47,8 +47,16 @@
 #'   `control.compute`. `family` and `control.family` are set by this
 #'   function and cannot be given.
 #'
-#' @return An object of class `zoib_inla`, a list with the INLA fit in
-#'   `fit` and the information needed by its methods.
+#' @return The fitted `inla` object, with class `c("zoib_inla", "inla")`.
+#'   All 'INLA' functions work on it as on any other `inla` object. The
+#'   element `zoib` holds the extra information used by the `zoib_inla`
+#'   methods: the call, the hyperparameter names and the counts of zeros,
+#'   ones and values in (0, 1).
+#'
+#'   In `summary.hyperpar` and `marginals.hyperpar`, the ZOIB coefficients
+#'   are the first hyperparameters, in the order given by `zoib$theta_names`.
+#'   Each is the coefficient itself, on the scale of its linear predictor:
+#'   log(phi) for `precision`, logit for `zero` and `one`.
 #'
 #' @examples
 #' \dontrun{
@@ -73,6 +81,10 @@ zoib_inla <- function(formula, data, precision = ~ 1, zero = ~ 1, one = zero,
          "' are set by zoib_inla() and cannot be given.", call. = FALSE)
   }
   sigma <- check_sigma(sigma)
+
+  if (!is.data.frame(data)) {
+    stop("'data' must be a data frame.", call. = FALSE)
+  }
 
   # Response
   if (!inherits(formula, "formula") || length(formula) != 3L) {
@@ -141,26 +153,26 @@ zoib_inla <- function(formula, data, precision = ~ 1, zero = ~ 1, one = zero,
     ...
   )
 
-  structure(
-    list(
-      fit = fit,
-      call = call,
-      n_theta = n_theta,
-      theta_names = theta_names,
-      theta_block = theta_block,
-      counts = c(zeros = sum(y == 0), ones = sum(y == 1),
-                 interior = sum(y > 0 & y < 1))
-    ),
-    class = "zoib_inla"
+  # Keep the inla object so that all INLA functions work on the result
+  fit$zoib <- list(
+    call = call,
+    n_theta = n_theta,
+    theta_names = theta_names,
+    theta_block = theta_block,
+    counts = c(zeros = sum(y == 0), ones = sum(y == 1),
+               interior = sum(y > 0 & y < 1))
   )
+  class(fit) <- c("zoib_inla", class(fit))
+  fit
 }
 
 #' @export
 print.zoib_inla <- function(x, ...) {
+  counts <- x$zoib$counts
   cat("Zero-and-one inflated beta regression (INLA)\n\nCall:\n")
-  print(x$call)
-  cat("\nObservations: ", x$counts[["zeros"]], " zeros, ",
-      x$counts[["ones"]], " ones, ", x$counts[["interior"]], " in (0, 1)\n",
+  print(x$zoib$call)
+  cat("\nObservations: ", counts[["zeros"]], " zeros, ",
+      counts[["ones"]], " ones, ", counts[["interior"]], " in (0, 1)\n",
       sep = "")
   cat("\nUse summary() to see the posterior summaries.\n")
   invisible(x)
@@ -169,7 +181,8 @@ print.zoib_inla <- function(x, ...) {
 #' Summarise a ZOIB fit
 #'
 #' Posterior summaries of a [zoib_inla()] fit, grouped by model part, with
-#' the hyperparameters named after their covariates.
+#' the hyperparameters named after their covariates. For INLA's standard
+#' summary, use `NextMethod()` or `INLA:::summary.inla(object)`.
 #'
 #' @param object An object of class `zoib_inla`.
 #' @param ... Not used.
@@ -177,21 +190,22 @@ print.zoib_inla <- function(x, ...) {
 #' @export
 summary.zoib_inla <- function(object, ...) {
   cols <- c("mean", "sd", "0.025quant", "0.5quant", "0.975quant")
-  hyper <- object$fit$summary.hyperpar
-  idx <- seq_len(object$n_theta)
+  info <- object$zoib
+  hyper <- object$summary.hyperpar
+  idx <- seq_len(info$n_theta)
 
   # INLA lists the likelihood hyperparameters first, then the latent ones
   zoib <- hyper[idx, cols, drop = FALSE]
-  rownames(zoib) <- object$theta_names
+  rownames(zoib) <- info$theta_names
 
   structure(
     list(
-      call = object$call,
-      counts = object$counts,
-      mean = object$fit$summary.fixed[, cols, drop = FALSE],
-      precision = zoib[object$theta_block == "precision", , drop = FALSE],
-      zero = zoib[object$theta_block == "zero", , drop = FALSE],
-      one = zoib[object$theta_block == "one", , drop = FALSE],
+      call = info$call,
+      counts = info$counts,
+      mean = object$summary.fixed[, cols, drop = FALSE],
+      precision = zoib[info$theta_block == "precision", , drop = FALSE],
+      zero = zoib[info$theta_block == "zero", , drop = FALSE],
+      one = zoib[info$theta_block == "one", , drop = FALSE],
       other = hyper[-idx, cols, drop = FALSE]
     ),
     class = "summary.zoib_inla"
