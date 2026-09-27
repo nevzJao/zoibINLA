@@ -3,5 +3,6 @@
 S3method(print,summary.zoib_inla)
 S3method(print,zoib_inla)
 S3method(summary,zoib_inla)
+export(rzoib)
 export(zoib_inla)
 useDynLib(zoibINLA, .registration = TRUE)

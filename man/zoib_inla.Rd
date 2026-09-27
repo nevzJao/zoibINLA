@@ -85,10 +85,20 @@ Load 'INLA' with `library(INLA)` before calling this function if
 `formula` has `f()` terms.
 }
 \examples{
-\dontrun{
+\dontshow{if (requireNamespace("INLA", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
 library(INLA)
-fit <- zoib_inla(y ~ x1 + x2, data = df,
-                 precision = ~ x1, zero = ~ x2, one = ~ x1 + x3)
+set.seed(1)
+n <- 300
+d <- data.frame(x1 = rbinom(n, 1, 0.5), x2 = runif(n, -1, 1))
+d$y <- rzoib(n, mu = plogis(0.3 + 1.6 * d$x1), phi = exp(3),
+             p0 = plogis(-2 + 0.5 * d$x2), q1 = plogis(-1.5))
+
+# num.threads keeps the example to one core, as CRAN requires
+fit <- zoib_inla(y ~ x1, data = d, zero = ~ x2, one = ~ 1,
+                 num.threads = "1:1")
 summary(fit)
-}
+
+# Any INLA function works on the result
+inla.hpdmarginal(0.95, fit$marginals.fixed$x1)
+\dontshow{\}) # examplesIf}
 }

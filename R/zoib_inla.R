@@ -58,13 +58,21 @@
 #'   Each is the coefficient itself, on the scale of its linear predictor:
 #'   log(phi) for `precision`, logit for `zero` and `one`.
 #'
-#' @examples
-#' \dontrun{
+#' @examplesIf requireNamespace("INLA", quietly = TRUE)
 #' library(INLA)
-#' fit <- zoib_inla(y ~ x1 + x2, data = df,
-#'                  precision = ~ x1, zero = ~ x2, one = ~ x1 + x3)
+#' set.seed(1)
+#' n <- 300
+#' d <- data.frame(x1 = rbinom(n, 1, 0.5), x2 = runif(n, -1, 1))
+#' d$y <- rzoib(n, mu = plogis(0.3 + 1.6 * d$x1), phi = exp(3),
+#'              p0 = plogis(-2 + 0.5 * d$x2), q1 = plogis(-1.5))
+#'
+#' # num.threads keeps the example to one core, as CRAN requires
+#' fit <- zoib_inla(y ~ x1, data = d, zero = ~ x2, one = ~ 1,
+#'                  num.threads = "1:1")
 #' summary(fit)
-#' }
+#'
+#' # Any INLA function works on the result
+#' inla.hpdmarginal(0.95, fit$marginals.fixed$x1)
 #' @export
 zoib_inla <- function(formula, data, precision = ~ 1, zero = ~ 1, one = zero,
                       sigma = c(mean = 10, precision = 10, inflation = 10),
@@ -81,7 +89,6 @@ zoib_inla <- function(formula, data, precision = ~ 1, zero = ~ 1, one = zero,
          "' are set by zoib_inla() and cannot be given.", call. = FALSE)
   }
   sigma <- check_sigma(sigma)
-
   if (!is.data.frame(data)) {
     stop("'data' must be a data frame.", call. = FALSE)
   }
