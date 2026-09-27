@@ -1,6 +1,6 @@
 Package: zoibINLA
 Title: Zero-and-One Inflated Beta Regression with 'INLA'
-Version: 0.0.0.9000
+Version: 0.1.0
 Authors@R: person("João Marcos", "Oliveira Neves", email = "joao-neves@ufmg.br",
                   role = c("aut", "cre"))
 Description: Fits zero-and-one-inflated beta regression models in 'INLA',
