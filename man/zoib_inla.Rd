@@ -93,9 +93,7 @@ d <- data.frame(x1 = rbinom(n, 1, 0.5), x2 = runif(n, -1, 1))
 d$y <- rzoib(n, mu = plogis(0.3 + 1.6 * d$x1), phi = exp(3),
              p0 = plogis(-2 + 0.5 * d$x2), q1 = plogis(-1.5))
 
-# num.threads keeps the example to one core, as CRAN requires
-fit <- zoib_inla(y ~ x1, data = d, zero = ~ x2, one = ~ 1,
-                 num.threads = "1:1")
+fit <- zoib_inla(y ~ x1, data = d, zero = ~ x2, one = ~ 1)
 summary(fit)
 
 # Any INLA function works on the result
