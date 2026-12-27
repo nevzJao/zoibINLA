@@ -41,7 +41,7 @@ install.packages(
 )
 ```
 
-See the [INLA website](https://www.r-inla.org/download-install) for details.
+See the [INLA website](https://www.r-inla.org/download/) for details.
 
 Then install zoibINLA from GitHub:
 

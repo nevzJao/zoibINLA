@@ -95,7 +95,9 @@
 #' d$y <- rzoib(n, mu = plogis(0.3 + 1.6 * d$x1), phi = exp(3),
 #'              p0 = plogis(-2 + 0.5 * d$x2), q1 = plogis(-1.5))
 #'
-#' fit <- zoib_inla(y ~ x1, data = d, zero = ~ x2, one = ~ 1)
+#' # num.threads = "1:1" keeps INLA to a single core; you can leave it out
+#' fit <- zoib_inla(y ~ x1, data = d, zero = ~ x2, one = ~ 1,
+#'                  num.threads = "1:1")
 #' summary(fit)
 #'
 #' # Any INLA function works on the result
@@ -103,7 +105,7 @@
 #'
 #' # Bessel distribution for the values in (0, 1)
 #' fit_bessel <- zoib_inla(y ~ x1, data = d, zero = ~ x2, one = ~ 1,
-#'                         family = "bessel")
+#'                         family = "bessel", num.threads = "1:1")
 #' summary(fit_bessel)
 #' @export
 zoib_inla <- function(formula, data, precision = ~ 1, zero = ~ 1, one = zero,
@@ -115,7 +117,7 @@ zoib_inla <- function(formula, data, precision = ~ 1, zero = ~ 1, one = zero,
 
   if (!requireNamespace("INLA", quietly = TRUE)) {
     stop("Package 'INLA' is required. ",
-         "See https://www.r-inla.org/download-install", call. = FALSE)
+         "See https://www.r-inla.org/download/", call. = FALSE)
   }
   if ("control.family" %in% names(list(...))) {
     stop("'control.family' is set by zoib_inla() and cannot be given.",

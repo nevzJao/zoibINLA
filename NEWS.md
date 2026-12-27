@@ -1,8 +1,12 @@
-# zoibINLA 0.1.0.9000
+# zoibINLA 0.2.0
 
 * `zoib_inla()` and `rzoib()` have a new argument `family`. Use
   `family = "bessel"` for the bessel distribution of Barreto-Souza, Mayrink
   and Simas (2020) in place of the beta.
+* The documentation cites Ferrari and Cribari-Neto (2004) for the
+  parametrisation of the beta distribution.
+* `src/cgeneric.h` now has the copyright and license notice of the INLA
+  package, and no longer needs OpenMP to compile.
 
 # zoibINLA 0.1.0
 

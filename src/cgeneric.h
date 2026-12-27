@@ -1,3 +1,29 @@
+/*
+ * cgeneric.h: interface between INLA and user-defined models written in C.
+ * From the INLA package, https://github.com/hrue/r-inla. The only change made
+ * for zoibINLA is that omp.h is included only when OpenMP is in use.
+ *
+ * Copyright 2025 Haavard Rue
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining
+ * a copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation the rights to use, copy, modify, merge, publish,
+ * distribute, sublicense, and/or sell copies of the Software, and to
+ * permit persons to whom the Software is furnished to do so, subject to
+ * the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+ * IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+ * CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+ * TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+ * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
 #ifndef __INLA_CGENERIC_H__
 #define __INLA_CGENERIC_H__
 
@@ -14,7 +40,9 @@ __BEGIN_DECLS
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#if defined(_OPENMP)
 #include <omp.h>
+#endif
 #include <stdio.h>
 
 /* 

@@ -24,5 +24,10 @@ Authors:
   \item João Marcos Oliveira Neves \email{joao-neves@ufmg.br}
 }
 
+Other contributors:
+\itemize{
+  \item Haavard Rue (Author of src/cgeneric.h, from the INLA package) [contributor, copyright holder]
+}
+
 }
 \keyword{internal}
