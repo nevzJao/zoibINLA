@@ -17,9 +17,11 @@
 #' @param n Number of values to draw.
 #' @param mu Mean of the beta or bessel part, in (0, 1).
 #' @param phi Precision of the beta or bessel part, positive.
-#' @param p0 Probability of a zero, in \[0, 1\].
+#' @param p0 Probability of a zero, in \[0, 1\]. With the default of 0, there
+#'   are no zeros (one-inflated distribution).
 #' @param q1 Probability of a one given that the value is not zero,
-#'   \eqn{P(y = 1 \mid y > 0)}, in \[0, 1\].
+#'   \eqn{P(y = 1 \mid y > 0)}, in \[0, 1\]. With the default of 0, there are no
+#'   ones (zero-inflated distribution).
 #' @param family Distribution of the values in (0, 1): `"beta"` (the default)
 #'   or `"bessel"`.
 #'
@@ -41,7 +43,7 @@
 #' # Bessel distribution for the values in (0, 1)
 #' y <- rzoib(1000, mu = 0.6, phi = 20, p0 = 0.1, q1 = 0.2, family = "bessel")
 #' @export
-rzoib <- function(n, mu, phi, p0, q1, family = c("beta", "bessel")) {
+rzoib <- function(n, mu, phi, p0 = 0, q1 = 0, family = c("beta", "bessel")) {
   family <- match.arg(family)
   if (!is.numeric(n) || length(n) != 1L || is.na(n) || n < 0 ||
       n != round(n)) {

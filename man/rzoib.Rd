@@ -4,7 +4,7 @@
 \alias{rzoib}
 \title{Simulate from a zero-and-one inflated beta distribution}
 \usage{
-rzoib(n, mu, phi, p0, q1, family = c("beta", "bessel"))
+rzoib(n, mu, phi, p0 = 0, q1 = 0, family = c("beta", "bessel"))
 }
 \arguments{
 \item{n}{Number of values to draw.}
@@ -13,10 +13,12 @@ rzoib(n, mu, phi, p0, q1, family = c("beta", "bessel"))
 
 \item{phi}{Precision of the beta or bessel part, positive.}
 
-\item{p0}{Probability of a zero, in \[0, 1\].}
+\item{p0}{Probability of a zero, in \[0, 1\]. With the default of 0, there
+are no zeros (one-inflated distribution).}
 
 \item{q1}{Probability of a one given that the value is not zero,
-\eqn{P(y = 1 \mid y > 0)}, in \[0, 1\].}
+\eqn{P(y = 1 \mid y > 0)}, in \[0, 1\]. With the default of 0, there are no
+ones (zero-inflated distribution).}
 
 \item{family}{Distribution of the values in (0, 1): `"beta"` (the default)
 or `"bessel"`.}

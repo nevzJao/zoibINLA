@@ -1,20 +1,20 @@
 Package: zoibINLA
-Title: Zero-and-One Inflated Beta and Bessel Regression with 'INLA'
-Version: 0.2.0
+Title: Zero- And/Or One-Inflated Beta and Bessel Regression with 'INLA'
+Version: 0.3.0
 Authors@R: c(
     person("João Marcos", "Oliveira Neves", email = "joao-neves@ufmg.br",
            role = c("aut", "cre")),
     person("Haavard", "Rue", role = c("ctb", "cph"),
            comment = "Author of src/cgeneric.h, from the INLA package")
   )
-Description: Fits zero-and-one-inflated beta regression models in 'INLA',
-    with covariates in the mean, the precision and the inflation
-    probabilities. The beta distribution has the mean and precision
+Description: Fits zero-inflated, one-inflated and zero-and-one inflated beta
+    regression models in 'INLA', with covariates in the mean, the precision
+    and the inflation probabilities. The type of inflation is chosen from the
+    zeros and ones in the response. The beta distribution has the mean and precision
     parametrisation of Ferrari and Cribari-Neto (2004)
     <doi:10.1080/0266476042000214501>. The bessel distribution of
     Barreto-Souza, Mayrink and Simas (2020) <doi:10.48550/arXiv.2003.05157>
-    can be used in place of the beta. Zero-inflated and one-inflated beta
-    models are also planned.
+    can be used in place of the beta.
 License: GPL (>= 2)
 Copyright: See the file inst/COPYRIGHTS for src/cgeneric.h.
 Encoding: UTF-8

@@ -24,6 +24,16 @@ Choose the distribution of the values in (0, 1) with the `family` argument:
 | `"beta"` (default) | Beta(μφ, (1 − μ)φ) | [Ferrari and Cribari-Neto (2004)](https://doi.org/10.1080/0266476042000214501) |
 | `"bessel"` | Bessel(μ, φ) | [Barreto-Souza, Mayrink and Simas (2020)](https://arxiv.org/abs/2003.05157) |
 
+You do not need to say which inflation you have: `zoib_inla()` chooses the
+model from the response and tells you when it leaves a part out.
+
+| Zeros | Ones | Model |
+|---|---|---|
+| yes | yes | zero-and-one inflated (ZOIB) |
+| yes | no | zero-inflated (ZIB) |
+| no | yes | one-inflated (OIB) |
+| no | no | none: the function stops with an error |
+
 The mean is modelled through the INLA linear predictor η, so it accepts
 random effects and all other `f()` terms. The result is a regular `inla`
 object, so all INLA functions work on it.

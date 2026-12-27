@@ -2,7 +2,7 @@
 % Please edit documentation in R/zoib_inla.R
 \name{zoib_inla}
 \alias{zoib_inla}
-\title{Zero-and-one inflated beta regression with INLA}
+\title{Zero- and/or one-inflated beta and bessel regression with INLA}
 \usage{
 zoib_inla(
   formula,
@@ -26,10 +26,11 @@ zoib_inla(
 only.}
 
 \item{zero}{One-sided formula for \eqn{\mathrm{logit}(p_0)}. Fixed effects
-only.}
+only. Not used if the response has no zeros.}
 
 \item{one}{One-sided formula for \eqn{\mathrm{logit} P(y = 1 \mid y > 0)}.
-Fixed effects only. Defaults to `zero`.}
+Fixed effects only. Defaults to `zero`. Not used if the response has no
+ones.}
 
 \item{sigma}{Named numeric vector with the standard deviations of the
 normal priors: `mean` (fixed effects of the mean), `precision`
@@ -38,7 +39,7 @@ Elements not given keep their default of 10.}
 
 \item{init}{Optional numeric vector of initial values for the
 hyperparameters, in the order \eqn{\lambda}, \eqn{\gamma_0},
-\eqn{\gamma_1}. By default, intercepts start at values estimated from
+\eqn{\gamma_1}, without the parts left out of the model. By default, intercepts start at values estimated from
 the data and all other coefficients start at zero.}
 
 \item{control.fixed}{Optional list overriding the priors of the mean's
@@ -55,7 +56,7 @@ be given.}
 The fitted `inla` object, with class `c("zoib_inla", "inla")`.
   All 'INLA' functions work on it as on any other `inla` object. The
   element `zoib` holds the extra information used by the `zoib_inla`
-  methods: the call, the family, the hyperparameter names and the counts of
+  methods: the call, the family, the model that was fitted, the hyperparameter names and the counts of
   zeros, ones and values in (0, 1).
 
   In `summary.hyperpar` and `marginals.hyperpar`, the ZOIB coefficients
@@ -76,6 +77,9 @@ model is
 with \eqn{\mathrm{logit}(\mu) = \eta} and \eqn{\log(\phi) = V\lambda}. With
 `family = "bessel"`, the last line becomes
 \eqn{y \mid 0 < y < 1 \sim \mathrm{Bessel}(\mu, \phi)}.
+
+If the response has no zeros or no ones, that part is left out of the
+model. See 'Choice of the model' below.
 }
 \details{
 The mean is modelled through the INLA linear predictor \eqn{\eta}, so
@@ -107,6 +111,22 @@ standard deviations are set with `sigma`.
 Load 'INLA' with `library(INLA)` before calling this function if
 `formula` has `f()` terms.
 }
+\section{Choice of the model}{
+
+The model is chosen from the response, so there is no argument for it:
+
+\tabular{lll}{
+  \strong{Zeros} \tab \strong{Ones} \tab \strong{Model} \cr
+  yes \tab yes \tab zero-and-one inflated \cr
+  yes \tab no  \tab zero-inflated, with \eqn{p_1 = 0} \cr
+  no  \tab yes \tab one-inflated, with \eqn{p_0 = 0} \cr
+  no  \tab no  \tab none: the function stops with an error
+}
+
+When a part is left out, its formula (`zero` or `one`) is not used and a
+message says so.
+}
+
 \examples{
 \dontshow{if (requireNamespace("INLA", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 library(INLA)
@@ -128,6 +148,11 @@ inla.hpdmarginal(0.95, fit$marginals.fixed$x1)
 fit_bessel <- zoib_inla(y ~ x1, data = d, zero = ~ x2, one = ~ 1,
                         family = "bessel", num.threads = "1:1")
 summary(fit_bessel)
+
+# Without ones in the response, the model is zero-inflated
+d$y0 <- rzoib(n, mu = plogis(0.3 + 1.6 * d$x1), phi = exp(3), p0 = 0.2)
+fit_zero <- zoib_inla(y0 ~ x1, data = d, num.threads = "1:1")
+fit_zero
 \dontshow{\}) # examplesIf}
 }
 \references{

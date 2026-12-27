@@ -1,3 +1,13 @@
+# zoibINLA 0.3.0
+
+* `zoib_inla()` now also fits zero-inflated and one-inflated models. It chooses
+  the model from the response: a part without zeros or without ones is left
+  out, with a message. Before, that part was kept and estimated from its prior,
+  with a warning.
+* `zoib_inla()` now gives an error when the response has no zeros and no ones,
+  because no inflated model applies.
+* In `rzoib()`, `p0` and `q1` now have a default of 0.
+
 # zoibINLA 0.2.0
 
 * `zoib_inla()` and `rzoib()` have a new argument `family`. Use

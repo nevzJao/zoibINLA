@@ -18,6 +18,9 @@
  *   y[1+M2+M30 .. M2+M30+M31]       linha de Z1 (inclui a coluna do intercepto)
  * Para usar as mesmas covariáveis em p0 e p1 (como no Stan), passe Z0 = Z1 = Z.
  *
+ * Modelos com uma só inflação: M30 = 0 significa p0 = 0 (sem zeros) e
+ * M31 = 0 significa p1 = 0 (sem uns). zoib_inla() escolhe isso pelos dados.
+ *
  * Hiperparâmetros (theta), na ordem:
  *   theta[0 .. M2-1]                lam
  *   theta[M2 .. M2+M30-1]           gamma0
@@ -209,6 +212,17 @@ double *inla_cloglike_zoib(inla_cloglike_cmd_tp cmd, double *theta,
 		double log_1mp0 = -zoib_log1pexp(eta0);
 		double log_q1 = -zoib_log1pexp(-eta1);
 		double log_1mq1 = -zoib_log1pexp(eta1);
+
+		/* A part without coefficients is not in the model: its probability
+		   is exactly zero, not inv_logit(0) = 0.5 */
+		if (M30 == 0) {
+			log_p0 = -INFINITY;
+			log_1mp0 = 0.0;
+		}
+		if (M31 == 0) {
+			log_q1 = -INFINITY;
+			log_1mq1 = 0.0;
+		}
 		double yy = y[0];
 
 		if (yy == 0.0) {

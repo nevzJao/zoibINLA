@@ -76,3 +76,47 @@ test_that("the bessel family recovers the simulated parameters", {
   expect_true(all(z < 4))
   expect_output(print(s), "inflated bessel regression")
 })
+
+test_that("the model is chosen from the zeros and ones in the response", {
+  set.seed(7)
+  n <- 500
+  d <- data.frame(x = runif(n, -1, 1))
+  mu <- plogis(0.3 + d$x)
+
+  # Zeros only: the 'one' formula is not used
+  d$y <- rzoib(n, mu, phi = 20, p0 = plogis(-1 + d$x))
+  expect_message(
+    fit_zero <- zoib_inla(y ~ x, data = d, zero = ~ x, num.threads = "1:1"),
+    "No ones in the response: fitting a zero-inflated beta"
+  )
+  s <- summary(fit_zero)
+  expect_equal(fit_zero$zoib$theta_names,
+               c("precision_(Intercept)", "zero_(Intercept)", "zero_x"))
+  expect_equal(nrow(s$one), 0)
+  expect_output(print(s), "^Zero-inflated beta regression")
+  est <- rbind(s$mean, s$precision, s$zero)
+  expect_true(all(abs(est$mean - c(0.3, 1, log(20), -1, 1)) / est$sd < 4))
+
+  # Ones only, with the bessel family
+  d$y <- rzoib(n, mu, phi = 20, q1 = plogis(-1 + d$x), family = "bessel")
+  expect_message(
+    fit_one <- zoib_inla(y ~ x, data = d, one = ~ x, family = "bessel",
+                         num.threads = "1:1"),
+    "No zeros in the response: fitting a one-inflated bessel"
+  )
+  s <- summary(fit_one)
+  expect_equal(fit_one$zoib$theta_names,
+               c("precision_(Intercept)", "one_(Intercept)", "one_x"))
+  expect_equal(nrow(s$zero), 0)
+  est <- rbind(s$mean, s$precision, s$one)
+  expect_true(all(abs(est$mean - c(0.3, 1, log(20), -1, 1)) / est$sd < 4))
+
+  # Neither zeros nor ones: not an inflated model
+  d$y <- rzoib(n, mu, phi = 20)
+  expect_error(zoib_inla(y ~ x, data = d), "no zeros and no ones")
+})
+
+test_that("zoib_inla() needs a coefficient in each part of the model", {
+  expect_error(zoib_inla(y ~ x1, data = sim$data, zero = ~ 0),
+               "at least one coefficient")
+})

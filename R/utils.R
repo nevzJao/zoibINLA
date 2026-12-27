@@ -31,15 +31,30 @@ check_response <- function(y) {
     stop("There are no observations in (0, 1) for the beta part.",
          call. = FALSE)
   }
-  if (!any(y == 0)) {
-    warning("No zeros observed: the 'zero' coefficients will be driven ",
-            "by the prior.", call. = FALSE)
-  }
-  if (!any(y == 1)) {
-    warning("No ones observed: the 'one' coefficients will be driven ",
-            "by the prior.", call. = FALSE)
+  if (!any(y == 0 | y == 1)) {
+    stop("The response has no zeros and no ones, so an inflated model does ",
+         "not apply. Use a regression without inflation, such as ",
+         "INLA::inla() with family = \"beta\".", call. = FALSE)
   }
   invisible(y)
+}
+
+# Name of the model chosen from the data, such as "zero-inflated beta".
+model_name <- function(has_zeros, has_ones, family) {
+  inflation <- if (has_zeros && has_ones) {
+    "zero-and-one inflated"
+  } else if (has_zeros) {
+    "zero-inflated"
+  } else {
+    "one-inflated"
+  }
+  paste(inflation, family)
+}
+
+# Title printed by the print methods.
+model_title <- function(model) {
+  paste0(toupper(substr(model, 1, 1)), substring(model, 2),
+         " regression (INLA)")
 }
 
 # Design matrix of a one-sided formula with fixed effects only.

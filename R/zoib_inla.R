@@ -1,4 +1,4 @@
-#' Zero-and-one inflated beta regression with INLA
+#' Zero- and/or one-inflated beta and bessel regression with INLA
 #'
 #' @description
 #' Fits a zero-and-one inflated beta (ZOIB) regression with 'INLA', using a
@@ -13,6 +13,23 @@
 #' with \eqn{\mathrm{logit}(\mu) = \eta} and \eqn{\log(\phi) = V\lambda}. With
 #' `family = "bessel"`, the last line becomes
 #' \eqn{y \mid 0 < y < 1 \sim \mathrm{Bessel}(\mu, \phi)}.
+#'
+#' If the response has no zeros or no ones, that part is left out of the
+#' model. See 'Choice of the model' below.
+#'
+#' @section Choice of the model:
+#' The model is chosen from the response, so there is no argument for it:
+#'
+#' \tabular{lll}{
+#'   \strong{Zeros} \tab \strong{Ones} \tab \strong{Model} \cr
+#'   yes \tab yes \tab zero-and-one inflated \cr
+#'   yes \tab no  \tab zero-inflated, with \eqn{p_1 = 0} \cr
+#'   no  \tab yes \tab one-inflated, with \eqn{p_0 = 0} \cr
+#'   no  \tab no  \tab none: the function stops with an error
+#' }
+#'
+#' When a part is left out, its formula (`zero` or `one`) is not used and a
+#' message says so.
 #'
 #' @details
 #' The mean is modelled through the INLA linear predictor \eqn{\eta}, so
@@ -49,16 +66,17 @@
 #' @param precision One-sided formula for \eqn{\log(\phi)}. Fixed effects
 #'   only.
 #' @param zero One-sided formula for \eqn{\mathrm{logit}(p_0)}. Fixed effects
-#'   only.
+#'   only. Not used if the response has no zeros.
 #' @param one One-sided formula for \eqn{\mathrm{logit} P(y = 1 \mid y > 0)}.
-#'   Fixed effects only. Defaults to `zero`.
+#'   Fixed effects only. Defaults to `zero`. Not used if the response has no
+#'   ones.
 #' @param sigma Named numeric vector with the standard deviations of the
 #'   normal priors: `mean` (fixed effects of the mean), `precision`
 #'   (\eqn{\lambda}) and `inflation` (\eqn{\gamma_0} and \eqn{\gamma_1}).
 #'   Elements not given keep their default of 10.
 #' @param init Optional numeric vector of initial values for the
 #'   hyperparameters, in the order \eqn{\lambda}, \eqn{\gamma_0},
-#'   \eqn{\gamma_1}. By default, intercepts start at values estimated from
+#'   \eqn{\gamma_1}, without the parts left out of the model. By default, intercepts start at values estimated from
 #'   the data and all other coefficients start at zero.
 #' @param control.fixed Optional list overriding the priors of the mean's
 #'   fixed effects set through `sigma`, as in `INLA::control.fixed`.
@@ -71,7 +89,7 @@
 #' @return The fitted `inla` object, with class `c("zoib_inla", "inla")`.
 #'   All 'INLA' functions work on it as on any other `inla` object. The
 #'   element `zoib` holds the extra information used by the `zoib_inla`
-#'   methods: the call, the family, the hyperparameter names and the counts of
+#'   methods: the call, the family, the model that was fitted, the hyperparameter names and the counts of
 #'   zeros, ones and values in (0, 1).
 #'
 #'   In `summary.hyperpar` and `marginals.hyperpar`, the ZOIB coefficients
@@ -107,6 +125,11 @@
 #' fit_bessel <- zoib_inla(y ~ x1, data = d, zero = ~ x2, one = ~ 1,
 #'                         family = "bessel", num.threads = "1:1")
 #' summary(fit_bessel)
+#'
+#' # Without ones in the response, the model is zero-inflated
+#' d$y0 <- rzoib(n, mu = plogis(0.3 + 1.6 * d$x1), phi = exp(3), p0 = 0.2)
+#' fit_zero <- zoib_inla(y0 ~ x1, data = d, num.threads = "1:1")
+#' fit_zero
 #' @export
 zoib_inla <- function(formula, data, precision = ~ 1, zero = ~ 1, one = zero,
                       sigma = c(mean = 10, precision = 10, inflation = 10),
@@ -136,11 +159,28 @@ zoib_inla <- function(formula, data, precision = ~ 1, zero = ~ 1, one = zero,
   y <- eval(formula[[2]], data, environment(formula))
   check_response(y)
   n <- length(y)
+  has_zeros <- any(y == 0)
+  has_ones <- any(y == 1)
+  model <- model_name(has_zeros, has_ones, family)
+  if (!has_zeros) {
+    message("No zeros in the response: fitting a ", model, " regression. ",
+            "'zero' is not used.")
+  }
+  if (!has_ones) {
+    message("No ones in the response: fitting a ", model, " regression. ",
+            "'one' is not used.")
+  }
 
   # Design matrices of the hyperparameter parts
   V  <- one_sided_matrix(precision, data, "precision")
-  Z0 <- one_sided_matrix(zero, data, "zero")
-  Z1 <- one_sided_matrix(one, data, "one")
+  # A part without columns is left out of the model, see src/zoib.c
+  no_part <- matrix(0, n, 0)
+  Z0 <- if (has_zeros) one_sided_matrix(zero, data, "zero") else no_part
+  Z1 <- if (has_ones) one_sided_matrix(one, data, "one") else no_part
+  if ((has_zeros && ncol(Z0) == 0) || (has_ones && ncol(Z1) == 0)) {
+    stop("'zero' and 'one' need at least one coefficient, such as ~ 1.",
+         call. = FALSE)
+  }
   if (nrow(V) != n || nrow(Z0) != n || nrow(Z1) != n) {
     stop("The response and the covariates have different numbers of rows.",
          call. = FALSE)
@@ -200,6 +240,7 @@ zoib_inla <- function(formula, data, precision = ~ 1, zero = ~ 1, one = zero,
   fit$zoib <- list(
     call = call,
     family = family,
+    model = model,
     n_theta = n_theta,
     theta_names = theta_names,
     theta_block = theta_block,
@@ -213,8 +254,7 @@ zoib_inla <- function(formula, data, precision = ~ 1, zero = ~ 1, one = zero,
 #' @export
 print.zoib_inla <- function(x, ...) {
   counts <- x$zoib$counts
-  cat("Zero-and-one inflated ", x$zoib$family,
-      " regression (INLA)\n\nCall:\n", sep = "")
+  cat(model_title(x$zoib$model), "\n\nCall:\n", sep = "")
   print(x$zoib$call)
   cat("\nObservations: ", counts[["zeros"]], " zeros, ",
       counts[["ones"]], " ones, ", counts[["interior"]], " in (0, 1)\n",
@@ -247,6 +287,7 @@ summary.zoib_inla <- function(object, ...) {
     list(
       call = info$call,
       family = info$family,
+      model = info$model,
       counts = info$counts,
       mean = object$summary.fixed[, cols, drop = FALSE],
       precision = zoib[info$theta_block == "precision", , drop = FALSE],
@@ -260,8 +301,7 @@ summary.zoib_inla <- function(object, ...) {
 
 #' @export
 print.summary.zoib_inla <- function(x, digits = 3, ...) {
-  cat("Zero-and-one inflated ", x$family, " regression (INLA)\n\nCall:\n",
-      sep = "")
+  cat(model_title(x$model), "\n\nCall:\n", sep = "")
   print(x$call)
   cat("\nObservations: ", x$counts[["zeros"]], " zeros, ",
       x$counts[["ones"]], " ones, ", x$counts[["interior"]], " in (0, 1)\n",

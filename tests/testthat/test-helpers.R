@@ -15,9 +15,16 @@ test_that("check_response() rejects invalid responses", {
   expect_error(check_response(c(0, 1, 1)), "no observations in \\(0, 1\\)")
 })
 
-test_that("check_response() warns when zeros or ones are absent", {
-  expect_warning(check_response(c(0.2, 0.5, 1)), "No zeros")
-  expect_warning(check_response(c(0, 0.2, 0.5)), "No ones")
+test_that("check_response() needs zeros or ones, but not both", {
+  expect_silent(check_response(c(0.2, 0.5, 1)))
+  expect_silent(check_response(c(0, 0.2, 0.5)))
+  expect_error(check_response(c(0.2, 0.5, 0.8)), "no zeros and no ones")
+})
+
+test_that("model_name() names the model from the inflation in the data", {
+  expect_equal(model_name(TRUE, TRUE, "beta"), "zero-and-one inflated beta")
+  expect_equal(model_name(TRUE, FALSE, "bessel"), "zero-inflated bessel")
+  expect_equal(model_name(FALSE, TRUE, "beta"), "one-inflated beta")
 })
 
 test_that("one_sided_matrix() builds design matrices", {
