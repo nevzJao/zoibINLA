@@ -153,6 +153,39 @@ The precision of the random effect appears under "Other hyperparameters".
 The standard deviation used in the simulation was 0.5, so its precision
 was $1 / 0.5^2 = 4$.
 
+## Bessel distribution
+
+The values in (0, 1) can follow the bessel distribution of
+[Barreto-Souza, Mayrink and Simas (2020)](https://arxiv.org/abs/2003.05157)
+instead of the beta. Its density is
+
+$$
+f(y) = \frac{\mu(1 - \mu)\phi e^{\phi}}{\pi [y(1 - y)]^{3/2}}
+\frac{K_1(\phi\zeta(y))}{\zeta(y)}, \qquad
+\zeta(y) = \sqrt{1 + \frac{(y - \mu)^2}{y(1 - y)}},
+$$
+
+where $K_1$ is the modified Bessel function of order 1. The mean is still
+$\mu$. The zero and one parts do not change. Set `family = "bessel"` in both
+`rzoib()` and `zoib_inla()`:
+
+```{r bessel}
+set.seed(3)
+d$y <- rzoib(n,
+             mu  = plogis(0.3 + 1.6 * d$x1 + 0.5 * d$x2),
+             phi = exp(3 + 0.5 * d$x1),
+             p0  = plogis(-2 + 0.5 * d$x2),
+             q1  = plogis(-1.5),
+             family = "bessel")
+fit_bessel <- zoib_inla(y ~ x1 + x2, data = d,
+                        precision = ~ x1, zero = ~ x2, one = ~ 1,
+                        family = "bessel", num.threads = "1:1")
+summary(fit_bessel)
+```
+
+In both families $\phi$ is a precision, but the same $\phi$ gives different
+variances, so do not compare the precision coefficients of the two directly.
+
 ## Priors
 
 All coefficients have independent normal priors with mean zero. Their

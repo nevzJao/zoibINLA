@@ -43,7 +43,9 @@ test_that("INLA functions work on the result", {
 
 test_that("zoib_inla() checks its arguments", {
   expect_error(zoib_inla(y ~ x1, data = df), "data frame")
-  expect_error(zoib_inla(y ~ x1, data = sim$data, family = "beta"),
+  expect_error(zoib_inla(y ~ x1, data = sim$data, family = "gaussian"),
+               "should be one of")
+  expect_error(zoib_inla(y ~ x1, data = sim$data, control.family = list()),
                "set by zoib_inla")
   expect_error(zoib_inla(y ~ x1, data = sim$data,
                          zero = ~ f(x2, model = "iid")),
@@ -60,4 +62,17 @@ test_that("f() terms work in the mean, with their hyperparameters last", {
   s <- summary(fit_re)
   expect_equal(nrow(s$other), 1)
   expect_match(rownames(s$other), "group")
+})
+
+test_that("the bessel family recovers the simulated parameters", {
+  sim_bessel <- simulate_zoib(family = "bessel")
+  fit_bessel <- zoib_inla(y ~ x1 + x2, data = sim_bessel$data,
+                          precision = ~ x1, zero = ~ x2, one = ~ x1 + x3,
+                          family = "bessel")
+  s <- summary(fit_bessel)
+  est <- rbind(s$mean, s$precision, s$zero, s$one)
+  truth <- unlist(sim_bessel$truth, use.names = FALSE)
+  z <- abs(est$mean - truth) / est$sd
+  expect_true(all(z < 4))
+  expect_output(print(s), "inflated bessel regression")
 })

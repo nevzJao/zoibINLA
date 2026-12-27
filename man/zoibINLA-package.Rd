@@ -4,9 +4,9 @@
 \name{zoibINLA-package}
 \alias{zoibINLA}
 \alias{zoibINLA-package}
-\title{zoibINLA: Zero-and-One Inflated Beta Regression with 'INLA'}
+\title{zoibINLA: Zero-and-One Inflated Beta and Bessel Regression with 'INLA'}
 \description{
-Fits zero-and-one-inflated beta regression models in 'INLA', with covariates in the mean, the precision and the inflation probabilities. Zero-inflated and one-inflated beta models are also planned.
+Fits zero-and-one-inflated beta regression models in 'INLA', with covariates in the mean, the precision and the inflation probabilities. The bessel distribution of Barreto-Souza, Mayrink and Simas (2020) \doi{10.48550/arXiv.2003.05157} can be used in place of the beta. Zero-inflated and one-inflated beta models are also planned.
 }
 \seealso{
 Useful links:
@@ -18,6 +18,11 @@ Useful links:
 }
 \author{
 \strong{Maintainer}: João Marcos Oliveira Neves \email{joao-neves@ufmg.br}
+
+Authors:
+\itemize{
+  \item João Marcos Oliveira Neves \email{joao-neves@ufmg.br}
+}
 
 }
 \keyword{internal}

@@ -63,7 +63,7 @@ one_sided_matrix <- function(f, data, what) {
 
 # Initial values for the hyperparameters (lambda, gamma0, gamma1):
 # intercepts from simple moment estimates, all other coefficients at zero.
-default_init <- function(y, V, Z0, Z1) {
+default_init <- function(y, V, Z0, Z1, family = "beta") {
   n <- length(y)
   clamp <- function(p) min(max(p, 0.5 / n), 1 - 0.5 / n)
 
@@ -73,13 +73,36 @@ default_init <- function(y, V, Z0, Z1) {
     m <- mean(interior)
     v <- stats::var(interior)
     if (is.finite(v) && v > 0 && m * (1 - m) / v - 1 > 0) {
-      phi <- m * (1 - m) / v - 1
+      phi <- if (family == "bessel") {
+        bessel_phi(v / (m * (1 - m)))
+      } else {
+        m * (1 - m) / v - 1
+      }
     }
   }
 
   c(intercept_start(V, log(phi)),
     intercept_start(Z0, stats::qlogis(clamp(mean(y == 0)))),
     intercept_start(Z1, stats::qlogis(clamp(mean(y[y > 0] == 1)))))
+}
+
+# Var(y) / (mu * (1 - mu)) of the bessel distribution. This is equation (8) of
+# Barreto-Souza, Mayrink and Simas (2020), (1 - phi + phi^2 exp(phi) E1(phi)) / 2,
+# written as a single integral to avoid cancellation when phi is large.
+bessel_g <- function(phi) {
+  vapply(phi, function(p) {
+    stats::integrate(function(t) t^2 * exp(-t) / (t + p), 0, Inf,
+                     rel.tol = 1e-8)$value / 2
+  }, numeric(1))
+}
+
+# Precision of the bessel distribution with a given bessel_g(phi). The result
+# is only a starting value, so it is kept within [exp(-5), exp(15)].
+bessel_phi <- function(g) {
+  lim <- c(-5, 15)
+  if (g >= bessel_g(exp(lim[1]))) return(exp(lim[1]))
+  if (g <= bessel_g(exp(lim[2]))) return(exp(lim[2]))
+  exp(stats::uniroot(function(l) log(bessel_g(exp(l))) - log(g), lim)$root)
 }
 
 # Vector of zeros with `value` at the intercept column, if there is one.

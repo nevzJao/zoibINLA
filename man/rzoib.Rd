@@ -4,19 +4,22 @@
 \alias{rzoib}
 \title{Simulate from a zero-and-one inflated beta distribution}
 \usage{
-rzoib(n, mu, phi, p0, q1)
+rzoib(n, mu, phi, p0, q1, family = c("beta", "bessel"))
 }
 \arguments{
 \item{n}{Number of values to draw.}
 
-\item{mu}{Mean of the beta part, in (0, 1).}
+\item{mu}{Mean of the beta or bessel part, in (0, 1).}
 
-\item{phi}{Precision of the beta part, positive.}
+\item{phi}{Precision of the beta or bessel part, positive.}
 
 \item{p0}{Probability of a zero, in \[0, 1\].}
 
 \item{q1}{Probability of a one given that the value is not zero,
 \eqn{P(y = 1 \mid y > 0)}, in \[0, 1\].}
+
+\item{family}{Distribution of the values in (0, 1): `"beta"` (the default)
+or `"bessel"`.}
 }
 \value{
 A numeric vector of length `n` with values in \[0, 1\].
@@ -28,6 +31,11 @@ used by [zoib_inla()]:
 \details{
 \deqn{P(y = 0) = p_0, \quad P(y = 1) = q_1 (1 - p_0),}
 \deqn{y \mid 0 < y < 1 \sim \mathrm{Beta}(\mu\phi, (1 - \mu)\phi).}
+
+With `family = "bessel"`, the values in (0, 1) follow the bessel
+distribution of Barreto-Souza, Mayrink and Simas (2020) instead of the beta.
+It is simulated as \eqn{Y_1 / (Y_1 + Y_2)}, where \eqn{Y_1} and \eqn{Y_2} are
+independent inverse-Gaussian variables.
 
 All parameters are recycled to length `n`, so they can be vectors, for
 example computed from covariates.
@@ -42,4 +50,11 @@ mean(y == 1)   # close to 0.2 * (1 - 0.1) = 0.18
 x <- runif(1000, -1, 1)
 y <- rzoib(1000, mu = plogis(0.5 + x), phi = 20,
            p0 = plogis(-2 + x), q1 = 0.2)
+
+# Bessel distribution for the values in (0, 1)
+y <- rzoib(1000, mu = 0.6, phi = 20, p0 = 0.1, q1 = 0.2, family = "bessel")
+}
+\references{
+Barreto-Souza, W., Mayrink, V. D. and Simas, A. B. (2020). Bessel
+regression model: Robustness to analyze bounded data. arXiv:2003.05157.
 }

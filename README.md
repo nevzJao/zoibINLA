@@ -79,11 +79,22 @@ INLA functions work on it directly:
 inla.hpdmarginal(0.95, fit$marginals.fixed$x1)
 ```
 
+The values in (0, 1) can follow the
+[bessel distribution](https://arxiv.org/abs/2003.05157) instead of the beta:
+
+``` r
+fit_bessel <- zoib_inla(y ~ x1 + x2, data = d, precision = ~ x1,
+                        zero = ~ x2, one = ~ 1, family = "bessel")
+```
+
 ## Things to know
 
 - **Only the mean accepts `f()` terms.** The coefficients of the precision
   and of the zero and one parts are INLA hyperparameters, so their formulas
   accept fixed effects only.
+- **The precision depends on the family.** The same φ gives different
+  variances in the beta and in the bessel, so do not compare the precision
+  coefficients of the two directly.
 - **Priors.** All coefficients have normal priors with mean zero and
   standard deviation 10 by default. Change them with the `sigma` argument.
 

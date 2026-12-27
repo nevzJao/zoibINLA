@@ -1,11 +1,13 @@
 /*
- * zoib.c: verossimilhança beta inflacionada em zero e um (ZOIB) para o
+ * zoib.c: verossimilhança beta ou bessel inflacionada em zero e um para o
  * 'cloglike' do INLA, com a mesma parametrização de inflacao_reg.stan.
  *
  *   p0 = inv_logit(Z0 * gamma0)
  *   p1 = inv_logit(Z1 * gamma1) * (1 - p0)
  *   p2 = 1 - p0 - p1
- *   y | 0 < y < 1 ~ Beta(mu * phi, (1 - mu) * phi)
+ *   y | 0 < y < 1 ~ Beta(mu * phi, (1 - mu) * phi)   se family = 0
+ *                   Bessel(mu, phi)                  se family = 1
+ *                   (Barreto-Souza, Mayrink e Simas, arXiv:2003.05157, eq. 3)
  *   logit(mu) = eta (preditor linear do INLA: X * kap + ...)
  *   log(phi)  = V * lam
  *
@@ -23,6 +25,7 @@
  *
  * Argumentos passados por inla.cloglike.define():
  *   M2, M30, M31        inteiros (use as.integer() no R): colunas de V, Z0 e Z1
+ *   family              inteiro: 0 = beta, 1 = bessel
  *   sigma_phi           desvio-padrão da priori normal de lam      (sigma2)
  *   sigma_infl          desvio-padrão da priori normal de gamma0/1 (sigma3)
  *   init                valores iniciais de theta (vetor de tamanho M2+M30+M31)
@@ -40,6 +43,67 @@
 static double zoib_log1pexp(double x)
 {
 	return (x > 0.0 ? x + log1p(exp(-x)) : log1p(exp(x)));
+}
+
+/*
+ * log(exp(x) * K_1(x)) for x > 0, where K_1 is the modified Bessel function.
+ *
+ * Do not replace this with bessel_k() from Rmath. INLA evaluates this file
+ * inside its own program, where R is not running. On Windows, bessel_k() then
+ * comes from R.dll and allocates its work array with R_alloc(), which crashes
+ * without an initialised R. This version allocates nothing and has no global
+ * state, so it is also safe with several threads.
+ */
+static double zoib_log_k1_scaled(double x)
+{
+	const double euler = 0.57721566490153286061;
+
+	if (x <= 2.0) {
+		/* Ascending series, Abramowitz & Stegun 9.6.10 and 9.6.11 */
+		double q = 0.25 * x * x;
+		double term = 1.0;			       /* q^k / (k! (k+1)!) */
+		double psi = 1.0 - 2.0 * euler;		       /* psi(k+1) + psi(k+2) */
+		double sum_i = 0.0, sum_psi = 0.0;
+		for (int k = 0; k < 30; k++) {
+			sum_i += term;
+			sum_psi += term * psi;
+			psi += 1.0 / (k + 1.0) + 1.0 / (k + 2.0);
+			term *= q / ((k + 1.0) * (k + 2.0));
+			if (term < 1.0e-18) {
+				break;
+			}
+		}
+		/* x * K_1(x), which tends to 1 as x goes to zero */
+		double xk1 = 1.0 + 2.0 * q * (log(0.5 * x) * sum_i - 0.5 * sum_psi);
+		return log(xk1) - log(x) + x;
+	}
+
+	/* Temme's continued fraction for K_0 and K_1 (order 0), J. Comput. Phys.
+	   19 (1975). It converges faster as x grows. */
+	double b = 2.0 * (1.0 + x);
+	double d = 1.0 / b;
+	double delta = d, h = d;
+	double q_prev = 0.0, q_cur = 1.0;
+	double a = -0.25, c = 0.25, q = 0.25;
+	double s = 1.0 + q * delta;
+	for (int i = 2; i < 500; i++) {
+		a -= 2.0 * (i - 1);
+		c = -a * c / i;
+		double q_next = (q_prev - b * q_cur) / a;
+		q_prev = q_cur;
+		q_cur = q_next;
+		q += c * q_next;
+		b += 2.0;
+		d = 1.0 / (b + a * d);
+		delta = (b * d - 1.0) * delta;
+		h += delta;
+		double ds = q * delta;
+		s += ds;
+		if (fabs(ds) < 1.0e-16 * fabs(s)) {
+			break;
+		}
+	}
+	return 0.5 * log(0.5 * M_PI / x) - log(s) + log((x + 0.5 - 0.25 * h) / x);
 }
 
 /* Look up an integer argument by name, in any order; returns -1 if missing */
@@ -72,6 +136,7 @@ double *inla_cloglike_zoib(inla_cloglike_cmd_tp cmd, double *theta,
 	int M2 = zoib_get_int(data, "M2");
 	int M30 = zoib_get_int(data, "M30");
 	int M31 = zoib_get_int(data, "M31");
+	int family = zoib_get_int(data, "family");
 	int ntheta = M2 + M30 + M31;
 
 	/* zoib_inla() validates the arguments in R. If they are missing anyway,
@@ -114,7 +179,7 @@ double *inla_cloglike_zoib(inla_cloglike_cmd_tp cmd, double *theta,
 	{
 		/* Missing arguments or wrong number of data columns: return NaN,
 		   which makes INLA fail instead of fitting a wrong model */
-		if (!args_ok || ny != 1 + ntheta) {
+		if (!args_ok || (family != 0 && family != 1) || ny != 1 + ntheta) {
 			for (int i = 0; i < nx; i++) {
 				result[i] = NAN;
 			}
@@ -155,6 +220,24 @@ double *inla_cloglike_zoib(inla_cloglike_cmd_tp cmd, double *theta,
 			/* log p1 = log q1 + log(1 - p0): não depende de mu */
 			for (int i = 0; i < nx; i++) {
 				result[i] = log_q1 + log_1mp0;
+			}
+		} else if (family == 1) {
+			/* log p2 + log-density of the bessel distribution */
+			double phi = exp(lphi);
+			double ly = log(yy);
+			double l1y = log1p(-yy);
+			double cte = log_1mq1 + log_1mp0 + lphi - log(M_PI) - 1.5 * (ly + l1y);
+
+			for (int i = 0; i < nx; i++) {
+				double mu = 1.0 / (1.0 + exp(-x[i]));
+				double log_mu = -zoib_log1pexp(-x[i]);
+				double log_1mmu = -zoib_log1pexp(x[i]);
+				double r = SQR(yy - mu) / (yy * (1.0 - yy));
+				double zeta = sqrt(1.0 + r);
+				/* phi - phi * zeta, without cancellation when phi is large */
+				double expo = -phi * r / (1.0 + zeta);
+				result[i] = cte + log_mu + log_1mmu + expo
+				    + zoib_log_k1_scaled(phi * zeta) - log(zeta);
 			}
 		} else {
 			/* log p2 + beta_proportion_lpdf(y | mu, phi) */

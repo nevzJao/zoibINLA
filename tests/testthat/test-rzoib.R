@@ -23,3 +23,15 @@ test_that("rzoib() rejects invalid parameters", {
   expect_error(rzoib(10, 0.5, 10, 1.5, 0.1), "'p0' and 'q1'")
   expect_error(rzoib(10, 0.5, 10, 0.1, NA), "'q1'")
 })
+
+test_that("rzoib() draws from the bessel distribution", {
+  set.seed(42)
+  n <- 1e5
+  y <- rzoib(n, mu = 0.3, phi = 5, p0 = 0.2, q1 = 0.25, family = "bessel")
+  inside <- y[y > 0 & y < 1]
+
+  expect_equal(mean(y == 0), 0.2, tolerance = 0.02)
+  expect_equal(mean(y == 1), 0.25 * (1 - 0.2), tolerance = 0.02)
+  expect_equal(mean(inside), 0.3, tolerance = 0.02)
+  expect_equal(var(inside), 0.3 * 0.7 * bessel_g(5), tolerance = 0.03)
+})

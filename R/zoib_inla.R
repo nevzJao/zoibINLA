@@ -2,13 +2,17 @@
 #'
 #' @description
 #' Fits a zero-and-one inflated beta (ZOIB) regression with 'INLA', using a
-#' custom log-likelihood written in C (the `cloglike` family). The model is
+#' custom log-likelihood written in C (the `cloglike` family). The values in
+#' (0, 1) can also follow the bessel distribution instead of the beta. The
+#' model is
 #'
 #' \deqn{P(y = 0) = p_0 = \mathrm{logit}^{-1}(Z_0 \gamma_0)}
 #' \deqn{P(y = 1) = p_1 = \mathrm{logit}^{-1}(Z_1 \gamma_1)(1 - p_0)}
 #' \deqn{y \mid 0 < y < 1 \sim \mathrm{Beta}(\mu\phi, (1 - \mu)\phi)}
 #'
-#' with \eqn{\mathrm{logit}(\mu) = \eta} and \eqn{\log(\phi) = V\lambda}.
+#' with \eqn{\mathrm{logit}(\mu) = \eta} and \eqn{\log(\phi) = V\lambda}. With
+#' `family = "bessel"`, the last line becomes
+#' \eqn{y \mid 0 < y < 1 \sim \mathrm{Bessel}(\mu, \phi)}.
 #'
 #' @details
 #' The mean is modelled through the INLA linear predictor \eqn{\eta}, so
@@ -18,6 +22,18 @@
 #' accept fixed effects only. Keep the total number of these coefficients
 #' small: INLA integrates over hyperparameters numerically, and both speed
 #' and accuracy degrade beyond roughly 10 to 15 of them.
+#'
+#' The bessel distribution of Barreto-Souza, Mayrink and Simas (2020) has
+#' density
+#'
+#' \deqn{f(y) = \frac{\mu(1 - \mu)\phi e^{\phi}}{\pi [y(1 - y)]^{3/2}}
+#'   \frac{K_1(\phi\zeta(y))}{\zeta(y)}, \quad
+#'   \zeta(y) = \sqrt{1 + \frac{(y - \mu)^2}{y(1 - y)}},}
+#'
+#' where \eqn{K_1} is the modified Bessel function of order 1. Its mean is
+#' \eqn{\mu}, as in the beta, and \eqn{\phi} is also a precision, but the two
+#' variances differ for the same \eqn{\phi}. Do not compare \eqn{\lambda}
+#' between the two families directly.
 #'
 #' All coefficients have independent normal priors with mean zero. Their
 #' standard deviations are set with `sigma`.
@@ -43,20 +59,26 @@
 #'   the data and all other coefficients start at zero.
 #' @param control.fixed Optional list overriding the priors of the mean's
 #'   fixed effects set through `sigma`, as in `INLA::control.fixed`.
+#' @param family Distribution of the values in (0, 1): `"beta"` (the default)
+#'   or `"bessel"`.
 #' @param ... Further arguments passed to [INLA::inla()], such as
-#'   `control.compute`. `family` and `control.family` are set by this
-#'   function and cannot be given.
+#'   `control.compute`. `control.family` is set by this function and cannot
+#'   be given.
 #'
 #' @return The fitted `inla` object, with class `c("zoib_inla", "inla")`.
 #'   All 'INLA' functions work on it as on any other `inla` object. The
 #'   element `zoib` holds the extra information used by the `zoib_inla`
-#'   methods: the call, the hyperparameter names and the counts of zeros,
-#'   ones and values in (0, 1).
+#'   methods: the call, the family, the hyperparameter names and the counts of
+#'   zeros, ones and values in (0, 1).
 #'
 #'   In `summary.hyperpar` and `marginals.hyperpar`, the ZOIB coefficients
 #'   are the first hyperparameters, in the order given by `zoib$theta_names`.
 #'   Each is the coefficient itself, on the scale of its linear predictor:
 #'   log(phi) for `precision`, logit for `zero` and `one`.
+#'
+#' @references
+#' Barreto-Souza, W., Mayrink, V. D. and Simas, A. B. (2020). Bessel
+#' regression model: Robustness to analyze bounded data. arXiv:2003.05157.
 #'
 #' @examplesIf requireNamespace("INLA", quietly = TRUE)
 #' library(INLA)
@@ -71,20 +93,26 @@
 #'
 #' # Any INLA function works on the result
 #' inla.hpdmarginal(0.95, fit$marginals.fixed$x1)
+#'
+#' # Bessel distribution for the values in (0, 1)
+#' fit_bessel <- zoib_inla(y ~ x1, data = d, zero = ~ x2, one = ~ 1,
+#'                         family = "bessel")
+#' summary(fit_bessel)
 #' @export
 zoib_inla <- function(formula, data, precision = ~ 1, zero = ~ 1, one = zero,
                       sigma = c(mean = 10, precision = 10, inflation = 10),
-                      init = NULL, control.fixed = list(), ...) {
+                      init = NULL, control.fixed = list(),
+                      family = c("beta", "bessel"), ...) {
   call <- match.call()
+  family <- match.arg(family)
 
   if (!requireNamespace("INLA", quietly = TRUE)) {
     stop("Package 'INLA' is required. ",
          "See https://www.r-inla.org/download-install", call. = FALSE)
   }
-  reserved <- intersect(c("family", "control.family"), names(list(...)))
-  if (length(reserved) > 0) {
-    stop("'", paste(reserved, collapse = "' and '"),
-         "' are set by zoib_inla() and cannot be given.", call. = FALSE)
+  if ("control.family" %in% names(list(...))) {
+    stop("'control.family' is set by zoib_inla() and cannot be given.",
+         call. = FALSE)
   }
   sigma <- check_sigma(sigma)
   if (!is.data.frame(data)) {
@@ -116,7 +144,7 @@ zoib_inla <- function(formula, data, precision = ~ 1, zero = ~ 1, one = zero,
                        sep = "_")
 
   if (is.null(init)) {
-    init <- default_init(y, V, Z0, Z1)
+    init <- default_init(y, V, Z0, Z1, family)
   } else if (!is.numeric(init) || length(init) != n_theta) {
     stop("'init' must be a numeric vector of length ", n_theta,
          " (lambda, gamma0, gamma1).", call. = FALSE)
@@ -131,6 +159,7 @@ zoib_inla <- function(formula, data, precision = ~ 1, zero = ~ 1, one = zero,
     M2         = as.integer(ncol(V)),
     M30        = as.integer(ncol(Z0)),
     M31        = as.integer(ncol(Z1)),
+    family     = match(family, c("beta", "bessel")) - 1L,
     sigma_phi  = sigma[["precision"]],
     sigma_infl = sigma[["inflation"]],
     init       = as.numeric(init)
@@ -161,6 +190,7 @@ zoib_inla <- function(formula, data, precision = ~ 1, zero = ~ 1, one = zero,
   # Keep the inla object so that all INLA functions work on the result
   fit$zoib <- list(
     call = call,
+    family = family,
     n_theta = n_theta,
     theta_names = theta_names,
     theta_block = theta_block,
@@ -174,7 +204,8 @@ zoib_inla <- function(formula, data, precision = ~ 1, zero = ~ 1, one = zero,
 #' @export
 print.zoib_inla <- function(x, ...) {
   counts <- x$zoib$counts
-  cat("Zero-and-one inflated beta regression (INLA)\n\nCall:\n")
+  cat("Zero-and-one inflated ", x$zoib$family,
+      " regression (INLA)\n\nCall:\n", sep = "")
   print(x$zoib$call)
   cat("\nObservations: ", counts[["zeros"]], " zeros, ",
       counts[["ones"]], " ones, ", counts[["interior"]], " in (0, 1)\n",
@@ -206,6 +237,7 @@ summary.zoib_inla <- function(object, ...) {
   structure(
     list(
       call = info$call,
+      family = info$family,
       counts = info$counts,
       mean = object$summary.fixed[, cols, drop = FALSE],
       precision = zoib[info$theta_block == "precision", , drop = FALSE],
@@ -219,7 +251,8 @@ summary.zoib_inla <- function(object, ...) {
 
 #' @export
 print.summary.zoib_inla <- function(x, digits = 3, ...) {
-  cat("Zero-and-one inflated beta regression (INLA)\n\nCall:\n")
+  cat("Zero-and-one inflated ", x$family, " regression (INLA)\n\nCall:\n",
+      sep = "")
   print(x$call)
   cat("\nObservations: ", x$counts[["zeros"]], " zeros, ",
       x$counts[["ones"]], " ones, ", x$counts[["interior"]], " in (0, 1)\n",

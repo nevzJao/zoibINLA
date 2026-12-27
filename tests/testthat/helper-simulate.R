@@ -1,6 +1,6 @@
 # Simulate ZOIB data with the parametrisation used by zoib_inla().
 # testthat loads helper-*.R files automatically before running the tests.
-simulate_zoib <- function(n = 1000, seed = 1234) {
+simulate_zoib <- function(n = 1000, seed = 1234, family = "beta") {
   set.seed(seed)
   x1 <- rbinom(n, 1, 0.5)
   x2 <- runif(n, -1, 1)
@@ -17,7 +17,8 @@ simulate_zoib <- function(n = 1000, seed = 1234) {
              mu  = plogis(cbind(1, x1, x2) %*% truth$mean),
              phi = exp(cbind(1, x1) %*% truth$precision),
              p0  = plogis(cbind(1, x2) %*% truth$zero),
-             q1  = plogis(cbind(1, x1, x3) %*% truth$one))
+             q1  = plogis(cbind(1, x1, x3) %*% truth$one),
+             family = family)
 
   list(data = data.frame(y = y, x1 = x1, x2 = x2, x3 = x3), truth = truth)
 }

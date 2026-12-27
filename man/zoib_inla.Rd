@@ -13,6 +13,7 @@ zoib_inla(
   sigma = c(mean = 10, precision = 10, inflation = 10),
   init = NULL,
   control.fixed = list(),
+  family = c("beta", "bessel"),
   ...
 )
 }
@@ -43,16 +44,19 @@ the data and all other coefficients start at zero.}
 \item{control.fixed}{Optional list overriding the priors of the mean's
 fixed effects set through `sigma`, as in `INLA::control.fixed`.}
 
+\item{family}{Distribution of the values in (0, 1): `"beta"` (the default)
+or `"bessel"`.}
+
 \item{...}{Further arguments passed to [INLA::inla()], such as
-`control.compute`. `family` and `control.family` are set by this
-function and cannot be given.}
+`control.compute`. `control.family` is set by this function and cannot
+be given.}
 }
 \value{
 The fitted `inla` object, with class `c("zoib_inla", "inla")`.
   All 'INLA' functions work on it as on any other `inla` object. The
   element `zoib` holds the extra information used by the `zoib_inla`
-  methods: the call, the hyperparameter names and the counts of zeros,
-  ones and values in (0, 1).
+  methods: the call, the family, the hyperparameter names and the counts of
+  zeros, ones and values in (0, 1).
 
   In `summary.hyperpar` and `marginals.hyperpar`, the ZOIB coefficients
   are the first hyperparameters, in the order given by `zoib$theta_names`.
@@ -61,13 +65,17 @@ The fitted `inla` object, with class `c("zoib_inla", "inla")`.
 }
 \description{
 Fits a zero-and-one inflated beta (ZOIB) regression with 'INLA', using a
-custom log-likelihood written in C (the `cloglike` family). The model is
+custom log-likelihood written in C (the `cloglike` family). The values in
+(0, 1) can also follow the bessel distribution instead of the beta. The
+model is
 
 \deqn{P(y = 0) = p_0 = \mathrm{logit}^{-1}(Z_0 \gamma_0)}
 \deqn{P(y = 1) = p_1 = \mathrm{logit}^{-1}(Z_1 \gamma_1)(1 - p_0)}
 \deqn{y \mid 0 < y < 1 \sim \mathrm{Beta}(\mu\phi, (1 - \mu)\phi)}
 
-with \eqn{\mathrm{logit}(\mu) = \eta} and \eqn{\log(\phi) = V\lambda}.
+with \eqn{\mathrm{logit}(\mu) = \eta} and \eqn{\log(\phi) = V\lambda}. With
+`family = "bessel"`, the last line becomes
+\eqn{y \mid 0 < y < 1 \sim \mathrm{Bessel}(\mu, \phi)}.
 }
 \details{
 The mean is modelled through the INLA linear predictor \eqn{\eta}, so
@@ -78,6 +86,18 @@ accept fixed effects only. Keep the total number of these coefficients
 small: INLA integrates over hyperparameters numerically, and both speed
 and accuracy degrade beyond roughly 10 to 15 of them.
 
+The bessel distribution of Barreto-Souza, Mayrink and Simas (2020) has
+density
+
+\deqn{f(y) = \frac{\mu(1 - \mu)\phi e^{\phi}}{\pi [y(1 - y)]^{3/2}}
+  \frac{K_1(\phi\zeta(y))}{\zeta(y)}, \quad
+  \zeta(y) = \sqrt{1 + \frac{(y - \mu)^2}{y(1 - y)}},}
+
+where \eqn{K_1} is the modified Bessel function of order 1. Its mean is
+\eqn{\mu}, as in the beta, and \eqn{\phi} is also a precision, but the two
+variances differ for the same \eqn{\phi}. Do not compare \eqn{\lambda}
+between the two families directly.
+
 All coefficients have independent normal priors with mean zero. Their
 standard deviations are set with `sigma`.
 
@@ -85,7 +105,7 @@ Load 'INLA' with `library(INLA)` before calling this function if
 `formula` has `f()` terms.
 }
 \examples{
-\dontshow{if (requireNamespace("INLA", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+\dontshow{if (requireNamespace("INLA", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 library(INLA)
 set.seed(1)
 n <- 300
@@ -98,5 +118,14 @@ summary(fit)
 
 # Any INLA function works on the result
 inla.hpdmarginal(0.95, fit$marginals.fixed$x1)
+
+# Bessel distribution for the values in (0, 1)
+fit_bessel <- zoib_inla(y ~ x1, data = d, zero = ~ x2, one = ~ 1,
+                        family = "bessel")
+summary(fit_bessel)
 \dontshow{\}) # examplesIf}
+}
+\references{
+Barreto-Souza, W., Mayrink, V. D. and Simas, A. B. (2020). Bessel
+regression model: Robustness to analyze bounded data. arXiv:2003.05157.
 }

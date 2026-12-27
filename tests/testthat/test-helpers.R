@@ -50,3 +50,20 @@ test_that("default_init() starts intercepts from the data and slopes at zero", {
   expect_equal(init[4], qlogis(1 / 6))      # proportion of ones among y > 0
   expect_equal(init[5], 0)                  # one slope
 })
+
+test_that("bessel_g() matches equation (8) of the bessel regression paper", {
+  phi <- c(0.1, 1, 10)
+  e1 <- vapply(phi, function(p) {
+    integrate(function(u) exp(-p * u) / u, 1, Inf, rel.tol = 1e-10)$value
+  }, numeric(1))
+  expect_equal(bessel_g(phi), (1 - phi + phi^2 * exp(phi) * e1) / 2,
+               tolerance = 1e-6)
+})
+
+test_that("bessel_phi() inverts bessel_g() and stays finite at the limits", {
+  for (phi in c(0.1, 5, 1000)) {
+    expect_equal(bessel_phi(bessel_g(phi)), phi, tolerance = 1e-3)
+  }
+  expect_true(is.finite(log(bessel_phi(0.9))))
+  expect_true(is.finite(log(bessel_phi(1e-12))))
+})

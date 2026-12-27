@@ -1,5 +1,9 @@
 # zoibINLA 0.1.0.9000
 
+* `zoib_inla()` and `rzoib()` have a new argument `family`. Use
+  `family = "bessel"` for the bessel distribution of Barreto-Souza, Mayrink
+  and Simas (2020) in place of the beta.
+
 # zoibINLA 0.1.0
 
 * Initial package structure.
