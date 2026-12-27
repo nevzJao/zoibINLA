@@ -21,7 +21,7 @@ Choose the distribution of the values in (0, 1) with the `family` argument:
 
 | `family` | Distribution | Reference |
 |---|---|---|
-| `"beta"` (default) | Beta(μφ, (1 − μ)φ) | |
+| `"beta"` (default) | Beta(μφ, (1 − μ)φ) | [Ferrari and Cribari-Neto (2004)](https://doi.org/10.1080/0266476042000214501) |
 | `"bessel"` | Bessel(μ, φ) | [Barreto-Souza, Mayrink and Simas (2020)](https://arxiv.org/abs/2003.05157) |
 
 The mean is modelled through the INLA linear predictor η, so it accepts

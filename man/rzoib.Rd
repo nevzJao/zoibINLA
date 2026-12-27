@@ -57,4 +57,8 @@ y <- rzoib(1000, mu = 0.6, phi = 20, p0 = 0.1, q1 = 0.2, family = "bessel")
 \references{
 Barreto-Souza, W., Mayrink, V. D. and Simas, A. B. (2020). Bessel
 regression model: Robustness to analyze bounded data. arXiv:2003.05157.
+
+Ferrari, S. L. P. and Cribari-Neto, F. (2004). Beta regression for modelling
+rates and proportions. Journal of Applied Statistics, 31(7), 799-815.
+\doi{10.1080/0266476042000214501}
 }

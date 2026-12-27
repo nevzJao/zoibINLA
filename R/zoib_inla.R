@@ -23,6 +23,9 @@
 #' small: INLA integrates over hyperparameters numerically, and both speed
 #' and accuracy degrade beyond roughly 10 to 15 of them.
 #'
+#' The beta distribution has the mean and precision parametrisation of Ferrari
+#' and Cribari-Neto (2004).
+#'
 #' The bessel distribution of Barreto-Souza, Mayrink and Simas (2020) has
 #' density
 #'
@@ -79,6 +82,10 @@
 #' @references
 #' Barreto-Souza, W., Mayrink, V. D. and Simas, A. B. (2020). Bessel
 #' regression model: Robustness to analyze bounded data. arXiv:2003.05157.
+#'
+#' Ferrari, S. L. P. and Cribari-Neto, F. (2004). Beta regression for modelling
+#' rates and proportions. Journal of Applied Statistics, 31(7), 799-815.
+#' \doi{10.1080/0266476042000214501}
 #'
 #' @examplesIf requireNamespace("INLA", quietly = TRUE)
 #' library(INLA)
