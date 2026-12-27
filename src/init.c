@@ -6,4 +6,5 @@ void R_init_zoibINLA(DllInfo *dll)
 {
   R_registerRoutines(dll, NULL, NULL, NULL, NULL);
   R_useDynamicSymbols(dll, FALSE);
+  R_forceSymbols(dll, TRUE);
 }
