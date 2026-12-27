@@ -4,7 +4,7 @@
 \name{zoibINLA-package}
 \alias{zoibINLA}
 \alias{zoibINLA-package}
-\title{zoibINLA: Zero- And/Or One-Inflated Beta and Bessel Regression with 'INLA'}
+\title{zoibINLA: Zero- and/or One-Inflated Beta and Bessel Regression with 'INLA'}
 \description{
 Fits zero-inflated, one-inflated and zero-and-one inflated beta regression models in 'INLA', with covariates in the mean, the precision and the inflation probabilities. The type of inflation is chosen from the zeros and ones in the response. The beta distribution has the mean and precision parametrisation of Ferrari and Cribari-Neto (2004) \doi{10.1080/0266476042000214501}. The bessel distribution of Barreto-Souza, Mayrink and Simas (2020) \doi{10.48550/arXiv.2003.05157} can be used in place of the beta.
 }

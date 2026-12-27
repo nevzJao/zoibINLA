@@ -1,3 +1,9 @@
+# zoibINLA 0.3.1
+
+* The compiled code now sets `R_forceSymbols()`, as the development version of R
+  asks. The models and their results do not change.
+* The title of the package is now in the title case that CRAN uses.
+
 # zoibINLA 0.3.0
 
 * `zoib_inla()` now also fits zero-inflated and one-inflated models. It chooses

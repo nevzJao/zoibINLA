@@ -1,6 +1,6 @@
 Package: zoibINLA
-Title: Zero- And/Or One-Inflated Beta and Bessel Regression with 'INLA'
-Version: 0.3.0
+Title: Zero- and/or One-Inflated Beta and Bessel Regression with 'INLA'
+Version: 0.3.1
 Authors@R: c(
     person("João Marcos", "Oliveira Neves", email = "joao-neves@ufmg.br",
            role = c("aut", "cre")),
